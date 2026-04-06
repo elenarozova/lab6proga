@@ -44,7 +44,7 @@ public class Client {
 
             }
         }
-        Client.inout.write("Bыбрано стандартное значение - " + port + ", "+ host);
+        Client.inout.write("Bыбрано значение - " + port + ", "+ host);
 
     }
 
@@ -65,11 +65,14 @@ public class Client {
             try {
                 ResponsePacket responsePacket = connectManager.sendCommand(commandPacket);
                 if (responsePacket.getData() != null) {
+
                     if (commandPacket.getType() == "show" || commandPacket.getType() == "filter_less_than_minimal_point"){
                         Map<Integer, LabWork> labWorkMap = (Map<Integer, LabWork>) responsePacket.getData();
+
                         for (Integer i : labWorkMap.keySet()) {
                             Client.inout.write(i + ": " + labWorkMap.get(i).toString());
                         }
+
                     } else {
                         Client.inout.write(responsePacket.getData().toString());
                     }

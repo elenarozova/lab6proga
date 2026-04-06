@@ -1,5 +1,6 @@
 package server.managers;
 
+import data.ChunkedSender;
 import data.ResponsePacket;
 import server.Server;
 
@@ -19,18 +20,7 @@ public class SendingManager {
             oos.flush();
             byte[] responseBytes = baos.toByteArray();
 
-            // 2. Получаем обычный выходной поток от сокета
-            OutputStream out = socket.getOutputStream();
-
-            // 3. Отправляем длину (4 байта) - ЭТО НОВОЕ
-            out.write((responseBytes.length >> 24) & 0xFF);
-            out.write((responseBytes.length >> 16) & 0xFF);
-            out.write((responseBytes.length >> 8) & 0xFF);
-            out.write(responseBytes.length & 0xFF);
-
-            // 4. Отправляем сами данные (как раньше)
-            out.write(responseBytes);
-            out.flush();
+            ChunkedSender.sendChunked(socket.getOutputStream(), responseBytes);
 
             Server.logger.info("Ответ отправлен, длина: " + responseBytes.length);
 

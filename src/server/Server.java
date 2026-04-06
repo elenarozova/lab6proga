@@ -18,7 +18,6 @@ public class Server {
     public static Logger logger = LoggerFactory.getLogger(Server.class);
     private static int port = 8888;
     private static ConnectModule conMud;
-    private static boolean running = true;
     public static ResponseManager responseMan = new ResponseManager();
     public static CollectionManager colman = new CollectionManager();
 

@@ -1,6 +1,8 @@
 package client.managers;
 
 import client.Client;
+import data.ChunkedReceiver;
+import data.ChunkedSender;
 import data.CommandPacket;
 import data.ResponsePacket;
 import server.Server;
@@ -42,109 +44,37 @@ public class ConnectManager {
 
     public ResponsePacket sendCommand(CommandPacket command) {
         try {
-            // 1. Подключаемся
+
             connect();
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
 
-            // 2. Сериализуем команду в байты с префиксом длины
-            byte[] commandData = serializeWithLength(command);
+            ObjectOutputStream oos = new ObjectOutputStream(baos);
+            oos.writeObject(command);
 
-            // 3. Отправляем данные
-            sendData(commandData);
+            oos.flush();
+            byte[] commandData = baos.toByteArray();
+            System.out.println("Длина команды до отправки: " + commandData.length);
+            ChunkedSender.sendChunkedNonBlocking(channel,commandData);
 
-            // 4. Получаем ответ (с префиксом длины от сервера)
-            ResponsePacket response = receiveResponse();
+            byte[] responseBytes = ChunkedReceiver.receiveChunkedNonBlocking(channel);
 
-            // 5. Закрываем соединение
+            ByteArrayInputStream bais = new ByteArrayInputStream(responseBytes);
+            ObjectInputStream ois = new ObjectInputStream(bais);
+            ResponsePacket response = (ResponsePacket) ois.readObject();
+
             close();
 
             return response;
         } catch (IOException e) {
             Client.inout.write("Не удалось закрыть соединение");
             return new ResponsePacket(null, null);
-        }
-    }
-
-    private byte[] serializeWithLength(CommandPacket command) throws IOException {
-        // Сначала сериализуем сам объект в байты
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ObjectOutputStream oos = new ObjectOutputStream(baos);
-        oos.writeObject(command);
-        oos.flush();
-        byte[] objectBytes = baos.toByteArray();
-
-        // Теперь создаем массив: [длина (4 байта)] + [данные объекта]
-        ByteBuffer buffer = ByteBuffer.allocate(4 + objectBytes.length);
-        buffer.putInt(objectBytes.length);  // первые 4 байта - длина
-        buffer.put(objectBytes);             // остальные - данные
-        return buffer.array();
-    }
-
-
-    private void sendData(byte[] data) throws IOException {
-        ByteBuffer buffer = ByteBuffer.wrap(data);
-
-        // В неблокирующем режиме write может отправить не все данные
-        // Поэтому крутим цикл, пока не отправим всё
-        while (buffer.hasRemaining()) {
-            int bytesWritten = channel.write(buffer);
-            if (bytesWritten == 0) {
-                // Канал временно не готов к записи, даем ему время
-                try {
-                    Thread.sleep(1);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("Сообщение не было отпрвлено");
-                }
-            }
-        }
-    }
-
-    private ResponsePacket receiveResponse() throws IOException {
-        // 1. Сначала читаем 4 байта - длину ответа
-        ByteBuffer lengthBuffer = ByteBuffer.allocate(4);
-        readFully(lengthBuffer);  // читаем ровно 4 байта
-
-        lengthBuffer.flip();
-        int responseLength = lengthBuffer.getInt();  // получаем длину
-
-        // 2. Теперь читаем ровно столько байт, сколько указано в длине
-        ByteBuffer dataBuffer = ByteBuffer.allocate(responseLength);
-        readFully(dataBuffer);
-
-        // 3. Десериализуем байты обратно в ResponsePacket
-        dataBuffer.flip();
-        byte[] responseBytes = new byte[responseLength];
-        dataBuffer.get(responseBytes);
-
-        try (ByteArrayInputStream bais = new ByteArrayInputStream(responseBytes);
-             ObjectInputStream ois = new ObjectInputStream(bais)) {
-            return (ResponsePacket) ois.readObject();
         } catch (ClassNotFoundException e) {
-            throw new IOException("Failed to deserialize response", e);
+            Client.inout.write("Ошибка десериализации");
+            return new ResponsePacket(null, "Ошибка формата ответа");
         }
     }
 
-    private void readFully(ByteBuffer buffer) throws IOException {
-        int bytesToRead = buffer.remaining();
-        int bytesRead = 0;
 
-        while (bytesRead < bytesToRead) {
-            int read = channel.read(buffer);
-            if (read == -1) {
-                throw new IOException("Connection closed by server");
-            }
-            if (read == 0) {
-                // Данных пока нет, ждем
-                try {
-                    Thread.sleep(1);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("Read interrupted");
-                }
-            }
-            bytesRead += read;
-        }
-    }
 
     public void close() throws IOException {
         channel.close();
