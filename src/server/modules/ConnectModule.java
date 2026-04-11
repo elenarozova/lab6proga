@@ -41,13 +41,13 @@ public class ConnectModule {
                     ResponsePacket response = Server.responseMan.get(clientSocket);
                     new SendingManager().send(clientSocket, response);
                 } catch (IOException e) {
-                    Server.logger.error("Проблемы с сервером 1");
+                    Server.logger.error("Проблемы с сервером");
                     break;
                 }
             }
             stop();
         } catch (Exception e) {
-            Server.logger.error("Проблемы с сервером 2");
+            Server.logger.error("Порт занят");
         }
     }
 
@@ -73,7 +73,7 @@ public class ConnectModule {
                 Server.logger.info("Сервер был остановлен");
             }
         } catch (IOException e) {
-            Server.logger.warn("An error occurred when shutting down the server!");
+            Server.logger.warn("Не получилось остановить сервер");
         }
     }
 
