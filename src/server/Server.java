@@ -20,8 +20,11 @@ public class Server {
     private static ConnectModule conMud;
     public static ResponseManager responseMan = new ResponseManager();
     public static CollectionManager colman = new CollectionManager();
+    public static FileManAdapter fileManAdapterXML= new FileManAdapter(new XMLAdapter());
+    public static FileManAdapter fileManAdapterCSV = new FileManAdapter(new CSVAdapter());
 
     private static String filename = "file.xml";
+    private static String filenameCSV = "file.csv";
 
     public static void main(String[] args) {
         if (args.length!=0){
@@ -34,7 +37,7 @@ public class Server {
                 }
             }
         }
-        fileManager.readXML(filename);
+        fileManAdapterXML.loadData(filename);
         int idi = Server.colman.getLabWork().values().stream()
                 .filter(Objects::nonNull)
                 .mapToInt(LabWork::getId)
@@ -44,7 +47,7 @@ public class Server {
         conMud = new ConnectModule(port, 10000*60);
         inputOutputServer();;
         conMud.run();
-        Save.save(filename);
+        fileManAdapterXML.saveData(filename);
     }
 
     public static String getFilename() {
@@ -61,22 +64,31 @@ public class Server {
                     if (input.equalsIgnoreCase("save")) {
                         Server.logger.info("Экстренное сохранение");
                         try {
-                            Save.save(filename);
+                            fileManAdapterXML.saveData(filename);
                         } catch (Exception e) {
                             Server.logger.info("Ошибка при сохранении");
                         }
-                    } else if (input.equalsIgnoreCase("exit")) {
-                        Save.save(filename);
+                    } else if (input.equalsIgnoreCase("saveCSV")) {
+                        Server.logger.info("Экстренное сохранение в CSV");
+                        try {
+                            fileManAdapterCSV.saveData(filenameCSV);
+                        } catch (Exception e) {
+                            Server.logger.info("Ошибка при сохранении");
+                        }
+                    }
+                    else if (input.equalsIgnoreCase("exit")) {
+                        fileManAdapterXML.saveData(filename);
                         Server.logger.info("Отключение сервера");
                         System.exit(0);
                     } else if (input.equalsIgnoreCase("help")) {
                         Server.logger.info("help - справка");
                         Server.logger.info("exit - завершить работу сервера");
                         Server.logger.info("save - сохранить коллекцию");
+                        Server.logger.info("saveCSV - сохранить коллекцию в CSV");
                     }
                 }
             } catch (NoSuchElementException e) {
-                Save.save(filename);
+                fileManAdapterXML.saveData(filename);
                 System.exit(0);
             }
         }).start();

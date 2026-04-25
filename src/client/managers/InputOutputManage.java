@@ -106,6 +106,9 @@ public class InputOutputManage {
         } else {
             fileScan = null;
             readFromFile = false;
+            if (!openedFiles.isEmpty()) {
+                openedFiles.clear();
+            }
         }
     }
     /**
